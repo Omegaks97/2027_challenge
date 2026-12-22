@@ -1,0 +1,510 @@
+'use client';
+
+import { FormEvent, useEffect, useMemo, useState } from 'react';
+import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
+import { supabase } from '@/lib/supabaseClient';
+
+type Challenge = {
+  id: string;
+  person: string;
+  title: string;
+  current: number;
+  target: number;
+  emoji: string;
+  color: string;
+  created_at: string;
+};
+
+const CHALLENGE_STYLES = [
+  { emoji: '🏃', color: 'mint' },
+  { emoji: '📚', color: 'blue' },
+  { emoji: '🎨', color: 'lilac' },
+  { emoji: '🧘', color: 'peach' },
+  { emoji: '🎮', color: 'yellow' },
+  { emoji: '✨', color: 'pink' },
+];
+
+const CHALLENGE_YEAR = new Date().getFullYear() + 1;
+
+export default function Home() {
+  const [challenges, setChallenges] = useState<Challenge[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [person, setPerson] = useState('');
+  const [title, setTitle] = useState('');
+  const [target, setTarget] = useState('12');
+  const [emoji, setEmoji] = useState(CHALLENGE_STYLES[0].emoji);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editedTarget, setEditedTarget] = useState('');
+
+  useEffect(() => {
+    let active = true;
+
+    const fetchChallenges = async () => {
+      const { data, error: fetchError } = await supabase
+        .from('challenges')
+        .select('*')
+        .order('person')
+        .order('created_at');
+
+      if (!active) return;
+      if (fetchError) {
+        setError(`Kunne ikke hente målene: ${fetchError.message}`);
+      } else {
+        setChallenges(data ?? []);
+      }
+      setIsLoading(false);
+    };
+
+    const channel = supabase
+      .channel('challenges-live')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'challenges' },
+        (payload: RealtimePostgresChangesPayload<Challenge>) => {
+          if (payload.eventType === 'DELETE') {
+            setChallenges((current) =>
+              current.filter((challenge) => challenge.id !== payload.old.id),
+            );
+            return;
+          }
+
+          const updated = payload.new as Challenge;
+          setChallenges((current) => {
+            const exists = current.some((challenge) => challenge.id === updated.id);
+            return exists
+              ? current.map((challenge) =>
+                  challenge.id === updated.id ? updated : challenge,
+                )
+              : [...current, updated].sort(
+                  (a, b) =>
+                    a.person.localeCompare(b.person) ||
+                    a.created_at.localeCompare(b.created_at),
+                );
+          });
+        },
+      )
+      .subscribe((status) => {
+        if (status === 'CHANNEL_ERROR' && active) {
+          setError('Live-oppdatering er utilgjengelig. Last siden på nytt senere.');
+        }
+      });
+
+    void fetchChallenges();
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, []);
+
+  const groupedChallenges = useMemo(() => {
+    const groups = new Map<string, Challenge[]>();
+    for (const challenge of challenges) {
+      const group = groups.get(challenge.person) ?? [];
+      group.push(challenge);
+      groups.set(challenge.person, group);
+    }
+    return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [challenges]);
+
+  const summary = useMemo(() => {
+    const total = challenges.reduce((sum, challenge) => sum + challenge.current, 0);
+    const targetTotal = challenges.reduce((sum, challenge) => sum + challenge.target, 0);
+    const completed = challenges.filter(
+      (challenge) => challenge.current >= challenge.target,
+    ).length;
+    return {
+      total,
+      targetTotal,
+      completed,
+      percent: targetTotal === 0 ? 0 : Math.min(100, Math.round((total / targetTotal) * 100)),
+    };
+  }, [challenges]);
+
+  const syncChallenge = (challenge: Challenge) => {
+    setChallenges((current) => {
+      const exists = current.some((item) => item.id === challenge.id);
+      return exists
+        ? current.map((item) => (item.id === challenge.id ? challenge : item))
+        : [...current, challenge].sort(
+            (a, b) =>
+              a.person.localeCompare(b.person) ||
+              a.created_at.localeCompare(b.created_at),
+          );
+    });
+  };
+
+  const changeProgress = async (challenge: Challenge, change: number) => {
+    const next = Math.max(0, challenge.current + change);
+    if (next === challenge.current || savingId) return;
+
+    setSavingId(challenge.id);
+    setError('');
+    const { data, error: updateError } = await supabase
+      .from('challenges')
+      .update({ current: next })
+      .eq('id', challenge.id)
+      .select()
+      .single();
+
+    if (updateError) {
+      setError(`Kunne ikke lagre fremgangen: ${updateError.message}`);
+    } else {
+      syncChallenge(data);
+    }
+    setSavingId(null);
+  };
+
+  const addChallenge = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const normalizedPerson = person.trim();
+    const normalizedTitle = title.trim();
+    const goal = Number(target);
+    if (!normalizedPerson || !normalizedTitle || !Number.isSafeInteger(goal) || goal < 1) {
+      setError('Legg inn navn, mål og et gyldig måltall større enn 0.');
+      return;
+    }
+
+    const style =
+      CHALLENGE_STYLES.find((item) => item.emoji === emoji) ?? CHALLENGE_STYLES[0];
+    setSavingId('new');
+    setError('');
+    const { data, error: insertError } = await supabase
+      .from('challenges')
+      .insert({
+        person: normalizedPerson,
+        title: normalizedTitle,
+        current: 0,
+        target: goal,
+        emoji,
+        color: style.color,
+      })
+      .select()
+      .single();
+
+    if (insertError) {
+      setError(`Kunne ikke legge til målet: ${insertError.message}`);
+    } else {
+      syncChallenge(data);
+      setTitle('');
+      setTarget('12');
+      setIsFormOpen(false);
+    }
+    setSavingId(null);
+  };
+
+  const saveTarget = async (challenge: Challenge) => {
+    const nextTarget = Number(editedTarget);
+    if (!Number.isSafeInteger(nextTarget) || nextTarget < 1) {
+      setError('Målet må være et heltall større enn 0.');
+      return;
+    }
+
+    setSavingId(challenge.id);
+    setError('');
+    const { data, error: updateError } = await supabase
+      .from('challenges')
+      .update({ target: nextTarget })
+      .eq('id', challenge.id)
+      .select()
+      .single();
+
+    if (updateError) {
+      setError(`Kunne ikke oppdatere målet: ${updateError.message}`);
+    } else {
+      syncChallenge(data);
+      setEditingId(null);
+    }
+    setSavingId(null);
+  };
+
+  const deleteChallenge = async (challenge: Challenge) => {
+    if (!window.confirm(`Fjerne «${challenge.title}» for ${challenge.person}?`)) return;
+    setSavingId(challenge.id);
+    setError('');
+    const { error: deleteError } = await supabase
+      .from('challenges')
+      .delete()
+      .eq('id', challenge.id);
+
+    if (deleteError) {
+      setError(`Kunne ikke fjerne målet: ${deleteError.message}`);
+    } else {
+      setChallenges((current) => current.filter((item) => item.id !== challenge.id));
+    }
+    setSavingId(null);
+  };
+
+  return (
+    <main className="page-shell">
+      <header className="topbar">
+        <a className="brand" href="#" aria-label="Nyttårsmål, hjem">
+          <span className="brand-mark">N</span>
+          <span>Nyttårsmål</span>
+        </a>
+        <div className="topbar-right">
+          <span className="year-pill">SESONG {CHALLENGE_YEAR}</span>
+          <span className="live-indicator"><i /> Live oversikt</span>
+        </div>
+      </header>
+
+      <section className="hero">
+        <div className="hero-copy">
+          <p className="eyebrow"><span /> ET LITE STEG, HVER DAG</p>
+          <h1>Et nytt år.<br /><span>Nye muligheter.</span></h1>
+          <p className="hero-description">
+            Sett dine egne mål, finn din egen rytme, og følg gjengens fremgang gjennom året.
+          </p>
+          <button
+            className="primary-button"
+            onClick={() => setIsFormOpen((open) => !open)}
+            aria-expanded={isFormOpen}
+          >
+            <span className="plus-symbol">+</span>
+            Legg til et mål
+          </button>
+        </div>
+        <div className="hero-art" aria-hidden="true">
+          <div className="orbit orbit-one" />
+          <div className="orbit orbit-two" />
+          <span className="orbit-star star-one">✳</span>
+          <span className="orbit-star star-two">✦</span>
+          <div className="year-stamp">
+            <span>GJØR PLASS FOR</span>
+            <strong>{CHALLENGE_YEAR}</strong>
+            <span>DET SOM BETYR NOE</span>
+          </div>
+        </div>
+      </section>
+
+      {isFormOpen && (
+        <section className="form-panel" aria-label="Legg til nytt mål">
+          <div className="form-heading">
+            <div>
+              <p className="eyebrow">DITT MÅL, DINE PREMISSER</p>
+              <h2>Hva vil du få til?</h2>
+            </div>
+            <button
+              className="icon-button close-button"
+              onClick={() => setIsFormOpen(false)}
+              aria-label="Lukk skjema"
+            >
+              ×
+            </button>
+          </div>
+          <form onSubmit={addChallenge} className="challenge-form">
+            <label>
+              Navn
+              <input
+                autoComplete="name"
+                placeholder="For eksempel Ada"
+                value={person}
+                onChange={(event) => setPerson(event.target.value)}
+                maxLength={60}
+                required
+              />
+            </label>
+            <label>
+              Mål
+              <input
+                placeholder="For eksempel Lese bøker"
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                maxLength={80}
+                required
+              />
+            </label>
+            <label className="target-field">
+              Antall i år
+              <input
+                type="number"
+                min="1"
+                max="1000000"
+                value={target}
+                onChange={(event) => setTarget(event.target.value)}
+                required
+              />
+            </label>
+            <label className="emoji-field">
+              Symbol
+              <select value={emoji} onChange={(event) => setEmoji(event.target.value)}>
+                {CHALLENGE_STYLES.map((style) => (
+                  <option key={style.emoji} value={style.emoji}>{style.emoji}</option>
+                ))}
+              </select>
+            </label>
+            <button className="primary-button form-submit" type="submit" disabled={savingId === 'new'}>
+              {savingId === 'new' ? 'Lagrer…' : 'Lagre mål'}
+              <span aria-hidden="true">→</span>
+            </button>
+          </form>
+        </section>
+      )}
+
+      {error && (
+        <div className="error-banner" role="alert">
+          <span>{error}</span>
+          <button onClick={() => setError('')} aria-label="Lukk feilmelding">×</button>
+        </div>
+      )}
+
+      <section className="overview" aria-label="Felles oversikt">
+        <div className="section-title">
+          <div>
+            <p className="eyebrow">SAMMEN KOMMER VI LENGER</p>
+            <h2>Året vårt, så langt</h2>
+          </div>
+          <span className="overview-caption">{groupedChallenges.length} personer · {challenges.length} mål</span>
+        </div>
+
+        <div className="summary-card">
+          <div className="summary-main">
+            <div>
+              <p className="summary-label">Felles fremgang</p>
+              <p className="summary-number">
+                {summary.total.toLocaleString('no-NO')}
+                <span> / {summary.targetTotal.toLocaleString('no-NO')}</span>
+              </p>
+            </div>
+            <div className="summary-percent">{summary.percent}<span>%</span></div>
+          </div>
+          <div className="summary-track" role="progressbar" aria-label="Felles fremgang" aria-valuenow={summary.percent} aria-valuemin={0} aria-valuemax={100}>
+            <span style={{ width: `${summary.percent}%` }} />
+          </div>
+          <div className="summary-footer">
+            <span>{summary.completed} av {challenges.length} mål fullført</span>
+            <span>{isLoading ? 'Henter fremgang…' : 'Hver innsats teller'}</span>
+          </div>
+        </div>
+      </section>
+
+      <section className="people-section" aria-label="Personlige mål">
+        {isLoading ? (
+          <div className="empty-state">Henter oversikten…</div>
+        ) : groupedChallenges.length === 0 ? (
+          <div className="empty-state">
+            <span className="empty-icon">✳</span>
+            <h3>Alt begynner med ett mål.</h3>
+            <p>Legg til et personlig mål og bestem selv hva du vil strekke deg etter.</p>
+            <button className="text-button" onClick={() => setIsFormOpen(true)}>Opprett første mål <span>→</span></button>
+          </div>
+        ) : (
+          <div className="people-grid">
+            {groupedChallenges.map(([name, personChallenges], index) => {
+              const personProgress = personChallenges.reduce((sum, challenge) => sum + challenge.current, 0);
+              const personTarget = personChallenges.reduce((sum, challenge) => sum + challenge.target, 0);
+              const personPercent = personTarget === 0 ? 0 : Math.min(100, Math.round((personProgress / personTarget) * 100));
+              const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
+
+              return (
+                <article className="person-card" key={name}>
+                  <div className="person-heading">
+                    <div className={`avatar avatar-${index % 5}`}>{initials}</div>
+                    <div className="person-identity">
+                      <h3>{name}</h3>
+                      <span>{personChallenges.length} {personChallenges.length === 1 ? 'personlig mål' : 'personlige mål'}</span>
+                    </div>
+                    <div className="person-percent">{personPercent}<span>%</span></div>
+                  </div>
+                  <div className="person-progress-track">
+                    <span style={{ width: `${personPercent}%` }} />
+                  </div>
+                  <div className="challenge-list">
+                    {personChallenges.map((challenge) => {
+                      const progress = Math.min(100, Math.round((challenge.current / challenge.target) * 100));
+                      const isSaving = savingId === challenge.id;
+                      return (
+                        <div className="challenge-item" key={challenge.id}>
+                          <div className={`challenge-icon icon-${challenge.color}`}>{challenge.emoji}</div>
+                          <div className="challenge-details">
+                            <div className="challenge-title-row">
+                              <h4>{challenge.title}</h4>
+                              <span className="challenge-count">{challenge.current}<span> / {challenge.target}</span></span>
+                            </div>
+                            <div className="challenge-progress-track">
+                              <span className={`progress-${challenge.color}`} style={{ width: `${progress}%` }} />
+                            </div>
+                            {editingId === challenge.id ? (
+                              <form
+                                className="edit-target-form"
+                                onSubmit={(event) => {
+                                  event.preventDefault();
+                                  void saveTarget(challenge);
+                                }}
+                              >
+                                <label>
+                                  Nytt mål
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    max="1000000"
+                                    value={editedTarget}
+                                    onChange={(event) => setEditedTarget(event.target.value)}
+                                    autoFocus
+                                  />
+                                </label>
+                                <button type="submit" disabled={isSaving}>Lagre</button>
+                                <button type="button" className="cancel-edit" onClick={() => setEditingId(null)}>Avbryt</button>
+                              </form>
+                            ) : (
+                              <div className="challenge-actions">
+                                <button
+                                  className="small-action"
+                                  onClick={() => void changeProgress(challenge, -1)}
+                                  disabled={isSaving || savingId !== null || challenge.current === 0}
+                                  aria-label={`Trekk fra én på ${challenge.title}`}
+                                >−</button>
+                                <button
+                                  className="small-action increment-action"
+                                  onClick={() => void changeProgress(challenge, 1)}
+                                  disabled={isSaving || savingId !== null}
+                                  aria-label={`Legg til én på ${challenge.title}`}
+                                >+</button>
+                                <button
+                                  className="edit-button"
+                                  onClick={() => {
+                                    setEditingId(challenge.id);
+                                    setEditedTarget(String(challenge.target));
+                                  }}
+                                  aria-label={`Endre målet for ${challenge.title}`}
+                                  title="Endre måltall"
+                                >Endre mål</button>
+                                <button
+                                  className="delete-button"
+                                  onClick={() => void deleteChallenge(challenge)}
+                                  disabled={savingId !== null}
+                                  aria-label={`Fjern ${challenge.title}`}
+                                  title="Fjern mål"
+                                >×</button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <button
+                    className="add-for-person"
+                    onClick={() => {
+                      setPerson(name);
+                      setIsFormOpen(true);
+                    }}
+                  >
+                    <span>+</span> Legg til et mål for {name.split(' ')[0]}
+                  </button>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <footer className="page-footer">
+        <span>Små steg. Store ting.</span>
+        <span>Laget for å holde hverandre gående <span className="footer-heart">♥</span></span>
+      </footer>
+    </main>
+  );
+}
