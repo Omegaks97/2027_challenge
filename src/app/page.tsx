@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabaseClient';
 
@@ -83,6 +83,73 @@ export default function Home() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editedTarget, setEditedTarget] = useState('');
   const [tipsOpen, setTipsOpen] = useState(false);
+  const [celebration, setCelebration] = useState<Challenge | null>(null);
+  const challengesRef = useRef<Challenge[]>([]);
+  const celebratedChallengeIdsRef = useRef(new Set<string>());
+  const celebrationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+
+  const playLevelUpSound = () => {
+    try {
+      const AudioContextConstructor = window.AudioContext;
+      if (!AudioContextConstructor) return;
+      const audioContext =
+        audioContextRef.current ?? new AudioContextConstructor();
+      audioContextRef.current = audioContext;
+
+      void audioContext.resume().then(() => {
+        const startAt = audioContext.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach((frequency, index) => {
+          const start = startAt + index * 0.13;
+          const oscillator = audioContext.createOscillator();
+          const volume = audioContext.createGain();
+          oscillator.type = 'sine';
+          oscillator.frequency.value = frequency;
+          volume.gain.setValueAtTime(0.0001, start);
+          volume.gain.exponentialRampToValueAtTime(0.12, start + 0.025);
+          volume.gain.exponentialRampToValueAtTime(0.0001, start + 0.42);
+          oscillator.connect(volume);
+          volume.connect(audioContext.destination);
+          oscillator.start(start);
+          oscillator.stop(start + 0.44);
+        });
+      }).catch((playError: unknown) => {
+        console.warn('Could not play the goal-complete sound.', playError);
+      });
+    } catch (playError) {
+      console.warn('Could not play the goal-complete sound.', playError);
+    }
+  };
+
+  const celebrateCompletion = (previous: Challenge | undefined, updated: Challenge) => {
+    if (!previous) return;
+    const wasComplete = previous.current >= previous.target;
+    const isComplete = updated.current >= updated.target;
+
+    if (!wasComplete && isComplete && !celebratedChallengeIdsRef.current.has(updated.id)) {
+      celebratedChallengeIdsRef.current.add(updated.id);
+      setCelebration(updated);
+      playLevelUpSound();
+      if (celebrationTimerRef.current) clearTimeout(celebrationTimerRef.current);
+      celebrationTimerRef.current = setTimeout(() => setCelebration(null), 6500);
+    } else if (!isComplete) {
+      celebratedChallengeIdsRef.current.delete(updated.id);
+    }
+  };
+
+  const updateChallengeList = (update: (current: Challenge[]) => Challenge[]) => {
+    const next = update(challengesRef.current);
+    challengesRef.current = next;
+    setChallenges(next);
+  };
+
+  useEffect(
+    () => () => {
+      if (celebrationTimerRef.current) clearTimeout(celebrationTimerRef.current);
+      if (audioContextRef.current) void audioContextRef.current.close();
+    },
+    [],
+  );
 
   useEffect(() => {
     let active = true;
@@ -98,7 +165,8 @@ export default function Home() {
       if (fetchError) {
         setError(`Kunne ikke hente målene: ${fetchError.message}`);
       } else {
-        setChallenges(data ?? []);
+        challengesRef.current = data ?? [];
+        setChallenges(challengesRef.current);
       }
       setIsLoading(false);
     };
@@ -110,14 +178,18 @@ export default function Home() {
         { event: '*', schema: 'public', table: 'challenges' },
         (payload: RealtimePostgresChangesPayload<Challenge>) => {
           if (payload.eventType === 'DELETE') {
-            setChallenges((current) =>
+            updateChallengeList((current) =>
               current.filter((challenge) => challenge.id !== payload.old.id),
             );
             return;
           }
 
           const updated = payload.new as Challenge;
-          setChallenges((current) => {
+          const previous = challengesRef.current.find(
+            (challenge) => challenge.id === updated.id,
+          );
+          celebrateCompletion(previous, updated);
+          updateChallengeList((current) => {
             const exists = current.some((challenge) => challenge.id === updated.id);
             return exists
               ? current.map((challenge) =>
@@ -192,7 +264,9 @@ export default function Home() {
   }, [challenges]);
 
   const syncChallenge = (challenge: Challenge) => {
-    setChallenges((current) => {
+    const previous = challengesRef.current.find((item) => item.id === challenge.id);
+    celebrateCompletion(previous, challenge);
+    updateChallengeList((current) => {
       const exists = current.some((item) => item.id === challenge.id);
       return exists
         ? current.map((item) => (item.id === challenge.id ? challenge : item))
@@ -300,7 +374,9 @@ export default function Home() {
     if (deleteError) {
       setError(`Kunne ikke fjerne målet: ${deleteError.message}`);
     } else {
-      setChallenges((current) => current.filter((item) => item.id !== challenge.id));
+      updateChallengeList((current) =>
+        current.filter((item) => item.id !== challenge.id),
+      );
     }
     setSavingId(null);
   };
@@ -643,6 +719,24 @@ export default function Home() {
         <span>Små steg. Store ting.</span>
         <span>Laget for å holde hverandre gående <span className="footer-heart">♥</span></span>
       </footer>
+
+      {celebration && (
+        <div className="celebration-overlay">
+          <div className="fireworks" aria-hidden="true">
+            <span className="firework firework-one" />
+            <span className="firework firework-two" />
+            <span className="firework firework-three" />
+            <span className="firework firework-four" />
+          </div>
+          <section className="celebration-card" role="status" aria-live="polite">
+            <span className="celebration-spark" aria-hidden="true">✦</span>
+            <p>MÅL FULLFØRT</p>
+            <h2>{celebration.title}</h2>
+            <span className="celebration-person">{celebration.person} · {celebration.current} av {celebration.target}</span>
+            <button type="button" onClick={() => setCelebration(null)}>Rått! <span aria-hidden="true">✦</span></button>
+          </section>
+        </div>
+      )}
     </main>
   );
 }
