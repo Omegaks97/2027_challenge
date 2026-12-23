@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: `Nyttårsmål ${new Date().getFullYear() + 1} | Sammen gjennom året`,
+  title: `2027 Challenge | Sammen gjennom året`,
   description: "Sett personlige mål og følg gjengens fremgang gjennom året.",
 };
 

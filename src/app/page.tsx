@@ -25,6 +25,29 @@ const CHALLENGE_STYLES = [
   { emoji: '✨', color: 'pink' },
 ];
 
+const GOAL_TIPS = [
+  {
+    title: 'Trening og aktivitet',
+    items: ['Løpe eller gå 500 km', 'Gå på 25 fjelltopper', '5 000 push-ups', '30 skiturer'],
+  },
+  {
+    title: 'Kultur og læring',
+    items: ['Lese 20 bøker', '365 leksjoner i et nytt språk', 'Besøke 12 museer eller utstillinger', 'Høre 52 album du aldri har hørt før'],
+  },
+  {
+    title: 'Mat og hjemme',
+    items: ['Lage 50 nye retter', 'Bake 12 ting fra bunnen av', 'Gi bort eller selge 100 ting du ikke bruker'],
+  },
+  {
+    title: 'Sosialt og opplevelser',
+    items: ['24 spillkvelder eller middager med venner', 'Prøve 12 nye aktiviteter', '10 netter i telt eller hengekøye', 'Besøke 15 nye steder i Norge'],
+  },
+  {
+    title: 'Kreativt',
+    items: ['Ta 52 bilder, ett hver uke', 'Lage 6 små hobbyprosjekter', 'Lære 10 sanger på et instrument'],
+  },
+];
+
 const CHALLENGE_YEAR = new Date().getFullYear() + 1;
 
 export default function Home() {
@@ -39,6 +62,7 @@ export default function Home() {
   const [emoji, setEmoji] = useState(CHALLENGE_STYLES[0].emoji);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editedTarget, setEditedTarget] = useState('');
+  const [tipsOpen, setTipsOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -270,6 +294,53 @@ export default function Home() {
         </a>
         <div className="topbar-right">
           <span className="year-pill">SESONG {CHALLENGE_YEAR}</span>
+          <div
+            className={`tips-wrap${tipsOpen ? ' is-open' : ''}`}
+            onMouseEnter={() => setTipsOpen(true)}
+            onMouseLeave={() => setTipsOpen(false)}
+          >
+            <button
+              className="tips-button"
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={tipsOpen}
+              onClick={() => setTipsOpen((open) => !open)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') setTipsOpen(false);
+              }}
+            >
+              Tips
+              <span aria-hidden="true">↗</span>
+            </button>
+            {tipsOpen && (
+              <div className="tips-popover" role="dialog" aria-label="Eksempler på måltips">
+                <div className="tips-popover-heading">
+                  <div>
+                    <p>EKSEMPEL PÅ MÅL</p>
+                    <h2>Finn noe å strekke deg mot</h2>
+                  </div>
+                  <button
+                    className="tips-close"
+                    type="button"
+                    aria-label="Lukk måltips"
+                    onClick={() => setTipsOpen(false)}
+                  >
+                    ×
+                  </button>
+                </div>
+                <div className="tips-grid">
+                  {GOAL_TIPS.map((category) => (
+                    <section className="tips-category" key={category.title}>
+                      <h3>{category.title}</h3>
+                      <ul>
+                        {category.items.map((item) => <li key={item}>{item}</li>)}
+                      </ul>
+                    </section>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
           <span className="live-indicator"><i /> Live oversikt</span>
         </div>
       </header>
