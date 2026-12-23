@@ -23,6 +23,14 @@ const CHALLENGE_STYLES = [
   { emoji: '🧘', color: 'peach' },
   { emoji: '🎮', color: 'yellow' },
   { emoji: '✨', color: 'pink' },
+  { emoji: '🏔️', color: 'blue' },
+  { emoji: '🎬', color: 'lilac' },
+  { emoji: '😴', color: 'peach' },
+  { emoji: '🍳', color: 'yellow' },
+  { emoji: '🎵', color: 'pink' },
+  { emoji: '✈️', color: 'blue' },
+  { emoji: '💰', color: 'mint' },
+  { emoji: '🌱', color: 'mint' },
 ];
 
 const GOAL_TIPS = [
