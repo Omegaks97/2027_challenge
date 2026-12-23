@@ -87,38 +87,15 @@ export default function Home() {
   const challengesRef = useRef<Challenge[]>([]);
   const celebratedChallengeIdsRef = useRef(new Set<string>());
   const celebrationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const audioContextRef = useRef<AudioContext | null>(null);
+  const levelUpAudioRef = useRef<HTMLAudioElement>(null);
 
   const playLevelUpSound = () => {
-    try {
-      const AudioContextConstructor = window.AudioContext;
-      if (!AudioContextConstructor) return;
-      const audioContext =
-        audioContextRef.current ?? new AudioContextConstructor();
-      audioContextRef.current = audioContext;
-
-      void audioContext.resume().then(() => {
-        const startAt = audioContext.currentTime;
-        [523.25, 659.25, 783.99, 1046.5].forEach((frequency, index) => {
-          const start = startAt + index * 0.13;
-          const oscillator = audioContext.createOscillator();
-          const volume = audioContext.createGain();
-          oscillator.type = 'sine';
-          oscillator.frequency.value = frequency;
-          volume.gain.setValueAtTime(0.0001, start);
-          volume.gain.exponentialRampToValueAtTime(0.12, start + 0.025);
-          volume.gain.exponentialRampToValueAtTime(0.0001, start + 0.42);
-          oscillator.connect(volume);
-          volume.connect(audioContext.destination);
-          oscillator.start(start);
-          oscillator.stop(start + 0.44);
-        });
-      }).catch((playError: unknown) => {
-        console.warn('Could not play the goal-complete sound.', playError);
-      });
-    } catch (playError) {
+    const audio = levelUpAudioRef.current;
+    if (!audio) return;
+    audio.currentTime = 0;
+    void audio.play().catch((playError: unknown) => {
       console.warn('Could not play the goal-complete sound.', playError);
-    }
+    });
   };
 
   const celebrateCompletion = (previous: Challenge | undefined, updated: Challenge) => {
@@ -146,7 +123,6 @@ export default function Home() {
   useEffect(
     () => () => {
       if (celebrationTimerRef.current) clearTimeout(celebrationTimerRef.current);
-      if (audioContextRef.current) void audioContextRef.current.close();
     },
     [],
   );
@@ -383,6 +359,7 @@ export default function Home() {
 
   return (
     <main className="page-shell">
+      <audio ref={levelUpAudioRef} src="/Defence_Level_Up.ogg" preload="auto" />
       <header className="topbar">
         <a className="brand" href="#" aria-label={`${CHALLENGE_YEAR} Challenge, hjem`}>
           <span className="brand-mark" aria-hidden="true">27</span>

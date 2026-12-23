@@ -2,6 +2,8 @@
 
 A shared, live-updating New Year goals tracker built with Next.js and Supabase. Each person can have their own goals and target counts.
 
+Completing a goal triggers a fireworks celebration and plays the supplied level-up sound effect.
+
 ## Set up Supabase
 
 1. In the Supabase SQL Editor, run [`supabase/migrations/20261222000000_personal_challenges.sql`](supabase/migrations/20261222000000_personal_challenges.sql).
