@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabaseClient';
@@ -274,19 +275,22 @@ export default function Home() {
       </header>
 
       <section className="hero">
-        <div className="hero-copy">
-          <p className="eyebrow"><span /> ET LITE STEG, HVER DAG</p>
-          <h1>Et nytt år.<br /><span>Nye muligheter.</span></h1>
-          <p className="hero-description">
-            Sett dine egne mål, finn din egen rytme, og følg gjengens fremgang gjennom året.
-          </p>
+        <div className="hero-artwork">
+          <Image
+            className="hero-image"
+            src="/supergjengen.png"
+            alt="Supergjengen står sammen klare for årets utfordringer"
+            width={1200}
+            height={1200}
+            priority
+          />
           <button
             className="primary-button"
             onClick={() => setIsFormOpen((open) => !open)}
             aria-expanded={isFormOpen}
           >
             <span className="plus-symbol">+</span>
-            Legg til et mål
+            Sett et mål
           </button>
         </div>
         <aside className="year-overview" aria-label="Oversikt over hvem som er nærmest årsmålet">

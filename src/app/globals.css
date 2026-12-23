@@ -1493,3 +1493,61 @@ select:focus-visible {
     gap: 8px;
   }
 }
+
+.hero {
+  min-height: 500px;
+  grid-template-columns: minmax(0, 1.05fr) minmax(340px, 0.95fr);
+  gap: clamp(24px, 5vw, 64px);
+  padding: 28px 0;
+  background-image: linear-gradient(110deg, transparent 53%, #211f1a 53%, #211f1a 100%);
+}
+
+.hero-artwork {
+  width: min(100%, 470px);
+  aspect-ratio: 1;
+  position: relative;
+  justify-self: center;
+  overflow: hidden;
+  border: 1px solid #494237;
+  border-radius: 4px;
+  background: #282133;
+  box-shadow: 12px 12px 0 #111210;
+}
+
+.hero-image {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.hero-artwork .primary-button {
+  position: absolute;
+  bottom: 5.5%;
+  left: 5.5%;
+  min-height: 42px;
+  padding-inline: 16px;
+  box-shadow: 0 3px 12px #100f10aa;
+}
+
+@media (max-width: 760px) {
+  .hero {
+    min-height: 0;
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding: 24px 0 30px;
+    background-image: none;
+  }
+
+  .hero-artwork {
+    width: min(100%, 430px);
+  }
+}
+
+@media (max-width: 450px) {
+  .hero-artwork .primary-button {
+    min-height: 38px;
+    padding-inline: 12px;
+    font-size: 10px;
+  }
+}
