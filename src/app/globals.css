@@ -1592,12 +1592,14 @@ select:focus-visible {
 }
 
 .tips-popover {
-  width: min(680px, calc(100vw - 32px));
+  width: min(880px, calc(100vw - 32px));
   position: absolute;
   z-index: 30;
   top: calc(100% + 14px);
   right: -70px;
-  padding: 20px;
+  padding: 24px;
+  max-height: calc(100vh - 112px);
+  overflow-y: auto;
   border: 1px solid #594a3b;
   border-top: 3px solid #e59050;
   border-radius: 4px;
@@ -1650,19 +1652,19 @@ select:focus-visible {
 
 .tips-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 20px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 14px;
 }
 
 .tips-category {
   min-width: 0;
-  padding: 10px 12px 10px;
+  padding: 12px 14px;
   border-left: 2px solid #5b4b3d;
   background: #1b1c19;
 }
 
 .tips-category h3 {
-  margin: 0 0 7px;
+  margin: 0 0 8px;
   color: #f0a86f;
   font-size: 10px;
   font-weight: 800;
@@ -1682,8 +1684,8 @@ select:focus-visible {
   position: relative;
   padding-left: 11px;
   color: #d0cdc3;
-  font-size: 10px;
-  line-height: 1.35;
+  font-size: 11px;
+  line-height: 1.42;
 }
 
 .tips-category li::before {

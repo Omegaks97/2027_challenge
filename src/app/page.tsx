@@ -28,23 +28,35 @@ const CHALLENGE_STYLES = [
 const GOAL_TIPS = [
   {
     title: 'Trening og aktivitet',
-    items: ['Løpe eller gå 500 km', 'Gå på 25 fjelltopper', '5 000 push-ups', '30 skiturer'],
+    items: ['Løpe eller gå 500 km', 'Gå på 25 fjelltopper', '5 000 push-ups', '30 skiturer', 'Svømme 50 km', 'Trene styrke 100 ganger', 'Sykle 1 000 km', 'Fullføre en halvmaraton'],
   },
   {
     title: 'Kultur og læring',
-    items: ['Lese 20 bøker', '365 leksjoner i et nytt språk', 'Besøke 12 museer eller utstillinger', 'Høre 52 album du aldri har hørt før'],
+    items: ['Lese 20 bøker', '365 leksjoner i et nytt språk', 'Besøke 12 museer eller utstillinger', 'Høre 52 album du aldri har hørt før', 'Lære 100 nye ord på et språk', 'Se 12 dokumentarer', 'Delta på 6 foredrag eller kurs', 'Lære å snakke i 10 nye emner'],
   },
   {
     title: 'Mat og hjemme',
-    items: ['Lage 50 nye retter', 'Bake 12 ting fra bunnen av', 'Gi bort eller selge 100 ting du ikke bruker'],
+    items: ['Lage 50 nye retter', 'Bake 12 ting fra bunnen av', 'Gi bort eller selge 100 ting du ikke bruker', 'Koke middag hjemme 200 ganger', 'Prøve 12 nye grønnsaker', 'Være uten energidrikker i 30 dager', 'Planlegge ukemeny i 52 uker', 'Stelle 10 planter gjennom året'],
   },
   {
     title: 'Sosialt og opplevelser',
-    items: ['24 spillkvelder eller middager med venner', 'Prøve 12 nye aktiviteter', '10 netter i telt eller hengekøye', 'Besøke 15 nye steder i Norge'],
+    items: ['24 spillkvelder eller middager med venner', 'Prøve 12 nye aktiviteter', '10 netter i telt eller hengekøye', 'Besøke 15 nye steder i Norge', 'Ta kontakt med en gammel venn hver måned', 'Arrangere 6 sosiale treff', 'Gi 52 ukesbeskjeder til noen du liker', 'Gå på 12 arrangementer eller konserter'],
   },
   {
     title: 'Kreativt',
-    items: ['Ta 52 bilder, ett hver uke', 'Lage 6 små hobbyprosjekter', 'Lære 10 sanger på et instrument'],
+    items: ['Ta 52 bilder, ett hver uke', 'Lage 6 små hobbyprosjekter', 'Lære 10 sanger på et instrument', 'Skrive 30 korte historier', 'Tegne eller male 24 ganger', 'Fullføre 12 oppskrifter eller DIY-prosjekter', 'Spille inn 10 egne musikalske ideer', 'Lag en fotobok fra året'],
+  },
+  {
+    title: 'Jobb og personlig utvikling',
+    items: ['Fullføre 4 små kurs', 'Les 12 faglige artikler per måned', 'Få et nytt sertifikat', 'Bygg eller forbedre 6 ting i porteføljen', 'Hold 10 korte presentasjoner', 'Nettverk med 12 nye personer', 'Finn en mentor eller bli mentor', 'Skriv 52 ukentlige refleksjoner'],
+  },
+  {
+    title: 'Helse og hverdag',
+    items: ['Bruke 30 dager uten sosiale medier', 'Gå en rolig tur 100 dager', 'Meditere eller pustepausere 365 ganger', 'Sove 8 timer i 100 netter', 'Dokumentere humøret 52 ganger', 'Ta en digital friminutt-helg hver måned', 'Besøke tannlege og fysioterapeut/rådgiver', 'Lage 52 måltider uten ferdigmat'],
+  },
+  {
+    title: 'Naturen og friluft',
+    items: ['Overnatte i naturen 10 ganger', 'Gå 12 nye turer', 'Samle og identifisere 20 ulike plantearter', 'Delta på 6 dugnader eller miljøryddinger', 'Se soloppgang 12 ganger', 'Vann en egen plantehage 52 ganger', 'Besøk 4 nasjonalparker', 'Reis uten fly i 3 ferieøkter'],
   },
 ];
 
