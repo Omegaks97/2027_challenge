@@ -109,6 +109,29 @@ export default function Home() {
     return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [challenges]);
 
+  const peopleProgress = useMemo(
+    () =>
+      groupedChallenges
+        .map(([name, personChallenges]) => {
+          const current = personChallenges.reduce(
+            (sum, challenge) => sum + challenge.current,
+            0,
+          );
+          const target = personChallenges.reduce(
+            (sum, challenge) => sum + challenge.target,
+            0,
+          );
+
+          return {
+            name,
+            challenges: personChallenges,
+            percent: target === 0 ? 0 : Math.min(100, Math.round((current / target) * 100)),
+          };
+        })
+        .sort((a, b) => b.percent - a.percent || a.name.localeCompare(b.name)),
+    [groupedChallenges],
+  );
+
   const summary = useMemo(() => {
     const total = challenges.reduce((sum, challenge) => sum + challenge.current, 0);
     const targetTotal = challenges.reduce((sum, challenge) => sum + challenge.target, 0);
@@ -240,9 +263,9 @@ export default function Home() {
   return (
     <main className="page-shell">
       <header className="topbar">
-        <a className="brand" href="#" aria-label="Nyttårsmål, hjem">
-          <span className="brand-mark">N</span>
-          <span>Nyttårsmål</span>
+        <a className="brand" href="#" aria-label={`${CHALLENGE_YEAR} Challenge, hjem`}>
+          <span className="brand-mark" aria-hidden="true">27</span>
+          <span>{CHALLENGE_YEAR} Challenge</span>
         </a>
         <div className="topbar-right">
           <span className="year-pill">SESONG {CHALLENGE_YEAR}</span>
@@ -266,17 +289,40 @@ export default function Home() {
             Legg til et mål
           </button>
         </div>
-        <div className="hero-art" aria-hidden="true">
-          <div className="orbit orbit-one" />
-          <div className="orbit orbit-two" />
-          <span className="orbit-star star-one">✳</span>
-          <span className="orbit-star star-two">✦</span>
-          <div className="year-stamp">
-            <span>GJØR PLASS FOR</span>
-            <strong>{CHALLENGE_YEAR}</strong>
-            <span>DET SOM BETYR NOE</span>
+        <aside className="year-overview" aria-label="Oversikt over hvem som er nærmest årsmålet">
+          <div className="leaderboard-heading">
+            <div>
+              <p className="eyebrow">SAMMEN MOT EGNE MÅL</p>
+              <h2>Nærmest årsmålet</h2>
+            </div>
+            <span className="leaderboard-year">{CHALLENGE_YEAR}</span>
           </div>
-        </div>
+          <p className="leaderboard-note">En oversikt over fremgangen til alle — i sitt eget tempo.</p>
+          {peopleProgress.length > 0 ? (
+            <ol className="leaderboard-list">
+              {peopleProgress.map(({ name, percent }) => {
+                const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
+                return (
+                  <li className="leaderboard-row" key={name}>
+                    <span className="leaderboard-avatar" aria-hidden="true">{initials}</span>
+                    <div className="leaderboard-person">
+                      <div className="leaderboard-name">{name}</div>
+                      <div className="leaderboard-track" aria-hidden="true">
+                        <span style={{ width: `${percent}%` }} />
+                      </div>
+                    </div>
+                    <span className="leaderboard-percent">{percent}<small>%</small></span>
+                  </li>
+                );
+              })}
+            </ol>
+          ) : (
+            <div className="leaderboard-empty">
+              <span>Ingen mål enda.</span>
+              <span>Legg til det første, så starter oversikten her.</span>
+            </div>
+          )}
+        </aside>
       </section>
 
       {isFormOpen && (
@@ -392,10 +438,7 @@ export default function Home() {
           </div>
         ) : (
           <div className="people-grid">
-            {groupedChallenges.map(([name, personChallenges], index) => {
-              const personProgress = personChallenges.reduce((sum, challenge) => sum + challenge.current, 0);
-              const personTarget = personChallenges.reduce((sum, challenge) => sum + challenge.target, 0);
-              const personPercent = personTarget === 0 ? 0 : Math.min(100, Math.round((personProgress / personTarget) * 100));
+            {peopleProgress.map(({ name, challenges: personChallenges, percent: personPercent }, index) => {
               const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
 
               return (
